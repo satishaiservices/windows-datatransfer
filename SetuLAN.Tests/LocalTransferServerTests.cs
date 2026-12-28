@@ -98,7 +98,7 @@ public class LocalTransferServerTests : IAsyncLifetime
     {
         var filePath = Path.Combine(_sharedDir.FullName, "sample.txt");
         var content = new string('A', 70_000) + "END_MARKER";
-        await File.WriteAllTextAsync(filePath, content, Encoding.UTF8);
+        await File.WriteAllTextAsync(filePath, content, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
 
         var shared = _security.RegisterSharedPath(filePath)!;
         var token = await PairAsync();
