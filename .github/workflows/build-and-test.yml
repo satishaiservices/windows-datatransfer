@@ -1,0 +1,59 @@
+name: SetuLAN Windows Build & Test
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build, Test & Publish (win-x64)
+    runs-on: windows-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Restore dependencies
+        run: dotnet restore SetuLAN.sln
+
+      - name: Build solution (Release)
+        run: dotnet build SetuLAN.sln --configuration Release --no-restore
+
+      - name: Run xUnit tests
+        run: dotnet test SetuLAN.Tests/SetuLAN.Tests.csproj --configuration Release --no-build --verbosity normal --logger "trx;LogFileName=test-results.trx"
+
+      - name: Publish SetuLAN.Desktop (win-x64)
+        run: dotnet publish SetuLAN.Desktop/SetuLAN.Desktop.csproj --configuration Release --runtime win-x64 --self-contained false --output publish/win-x64
+
+      - name: Upload test results on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          if-no-files-found: ignore
+          retention-days: 14
+          path: "**/TestResults/*.trx"
+
+      - name: Upload SetuLAN-Windows-x64 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SetuLAN-Windows-x64
+          if-no-files-found: error
+          retention-days: 30
+          path: publish/win-x64/**

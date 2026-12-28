@@ -1,3 +1,16 @@
+# .NET / WPF / Visual Studio
+bin/
+obj/
+publish/
+TestResults/
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.nupkg
+*.snupkg
+
 # OS generated files
 Thumbs.db
 Desktop.ini
