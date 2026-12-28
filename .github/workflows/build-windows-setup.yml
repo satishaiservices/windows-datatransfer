@@ -1,0 +1,104 @@
+name: Build Windows Setup (SetuLAN)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  qa-and-security-gate:
+    name: QA & Security Gate
+    runs-on: windows-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8.0.x
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Restore dependencies
+        run: dotnet restore SetuLAN.sln
+
+      - name: Verify code formatting
+        run: dotnet format SetuLAN.sln --verify-no-changes --no-restore
+
+      - name: Check vulnerable NuGet packages
+        run: dotnet list SetuLAN.sln package --vulnerable --include-transitive
+
+      - name: Build solution (Release, warnings as errors)
+        run: dotnet build SetuLAN.sln -c Release -warnaserror --no-restore
+
+      - name: Run xUnit tests
+        run: dotnet test SetuLAN.sln -c Release --no-build --verbosity normal --logger "trx;LogFileName=test_results.trx"
+
+      - name: Upload test results on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          if-no-files-found: ignore
+          retention-days: 14
+          path: "**/TestResults/test_results.trx"
+
+  build-installer:
+    name: Build Installer (SetuLANSetup.exe)
+    needs: qa-and-security-gate
+    runs-on: windows-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8.0.x
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Publish self-contained win-x64 build
+        run: dotnet publish SetuLAN.Desktop/SetuLAN.Desktop.csproj -c Release -r win-x64 --self-contained true -o publish_output
+
+      - name: Ensure Inno Setup is installed
+        shell: pwsh
+        run: |
+          $iscc = Get-Command ISCC.exe -ErrorAction SilentlyContinue
+          $defaultPath = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not $iscc -and -not (Test-Path $defaultPath)) {
+            Write-Host "Inno Setup not found; installing via Chocolatey..."
+            choco install innosetup -y --no-progress
+          }
+          if ($iscc) {
+            Write-Host "Found ISCC at: $($iscc.Source)"
+          } elseif (Test-Path $defaultPath) {
+            Write-Host "Found ISCC at: $defaultPath"
+          } else {
+            Write-Error "ISCC.exe could not be located after installation."
+            exit 1
+          }
+
+      - name: Compile SetuLANSetup.exe
+        shell: pwsh
+        run: |
+          $iscc = Get-Command ISCC.exe -ErrorAction SilentlyContinue
+          $isccPath = if ($iscc) { $iscc.Source } else { "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
+          & $isccPath "/DPublishDir=..\publish_output" "installer\SetuLAN.iss"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload SetuLANSetup-Windows-x64 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SetuLANSetup-Windows-x64
+          if-no-files-found: error
+          retention-days: 30
+          path: dist/installer/SetuLANSetup.exe
