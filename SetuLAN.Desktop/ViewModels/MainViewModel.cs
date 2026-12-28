@@ -15,6 +15,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
 {
     private readonly AppStorageService _storage;
     private readonly AppSettings _settings;
+    private readonly TransferHistoryService _historyService;
     private readonly NetworkAdapterService _adapterService;
     private readonly SessionSecurityService _sessionSecurity;
     private readonly LocalTransferServer _server;
@@ -51,8 +52,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     public ObservableCollection<RemoteSharedFile> RemoteFiles { get; } = [];
     public ObservableCollection<ActiveTransfer> ActiveDownloadTransfers { get; } = [];
     public ObservableCollection<ActiveTransfer> ActiveUploadTransfers { get; } = [];
-    public ObservableCollection<TransferHistoryEntry> DownloadHistory { get; } = [];
-    public ObservableCollection<TransferHistoryEntry> UploadHistory { get; } = [];
+    public ObservableCollection<TransferHistoryEntry> DownloadHistory => _historyService.DownloadHistory;
+    public ObservableCollection<TransferHistoryEntry> UploadHistory => _historyService.UploadHistory;
     public ObservableCollection<NearbyDevice> NearbyDevices => _mdns.NearbyDevices;
 
     public ICommand ToggleThemeModeCommand { get; }
@@ -203,6 +204,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         _dispatcher = Application.Current?.Dispatcher ?? Dispatcher.CurrentDispatcher;
         _storage = storage ?? new AppStorageService();
         _settings = initialSettings ?? _storage.LoadSettings();
+        _historyService = new TransferHistoryService(_storage);
         _lastAppliedIsNight = ThemeManager.ResolveIsNight(_settings.ThemeMode, DateTime.Now);
 
         _adapterService = new NetworkAdapterService();
@@ -236,8 +238,6 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         PeerBackFolderCommand = new AsyncRelayCommand(NavigateBackPeerAsync, () => CanNavigateBackPeer);
         DownloadRemoteItemCommand = new AsyncRelayCommand(param => DownloadRemoteItemAsync(param as RemoteSharedFile));
         OpenRemoteFolderCommand = new AsyncRelayCommand(param => OpenRemoteFolderAsync(param as RemoteSharedFile));
-
-        LoadHistory();
 
         _sessionSecurity.SessionStateChanged += snapshot => _dispatcher.BeginInvoke(() => ApplySnapshot(snapshot));
         _sessionSecurity.SessionAutoTimedOut += () => _dispatcher.BeginInvoke(() =>
@@ -460,35 +460,19 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
 
     public void DeleteHistoryEntry(TransferHistoryEntry? entry, TransferDirection direction)
     {
-        if (entry is null) return;
         // Strictly remove log entry ONLY — never delete the file on disk.
-        if (direction == TransferDirection.Download)
-            DownloadHistory.Remove(entry);
-        else
-            UploadHistory.Remove(entry);
-
-        PersistHistory();
+        _historyService.RemoveEntry(entry, direction);
     }
 
     public void ClearHistory(TransferDirection direction)
     {
-        if (direction == TransferDirection.Download)
-            DownloadHistory.Clear();
-        else
-            UploadHistory.Clear();
-
-        PersistHistory();
+        _historyService.Clear(direction);
         StatusMessage = $"Cleared {(direction == TransferDirection.Download ? "Download" : "Upload")} history (files on disk untouched).";
     }
 
     public void RecordHistoryEntry(TransferHistoryEntry entry)
     {
-        if (entry.Direction == TransferDirection.Download)
-            DownloadHistory.Insert(0, entry);
-        else
-            UploadHistory.Insert(0, entry);
-
-        PersistHistory();
+        _historyService.AddEntry(entry);
     }
 
     private async Task PairWithSelectedPeerAsync()
@@ -644,21 +628,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         }
     }
 
-    private void LoadHistory()
-    {
-        var data = _storage.LoadHistory();
-        foreach (var d in data.Downloads) DownloadHistory.Add(d);
-        foreach (var u in data.Uploads) UploadHistory.Add(u);
-    }
-
-    private void PersistHistory()
-    {
-        _storage.SaveHistory(new TransferHistoryData
-        {
-            Downloads = DownloadHistory.ToList(),
-            Uploads = UploadHistory.ToList()
-        });
-    }
+    private void PersistHistory() => _historyService.Save();
 
     private void OnUiClockTick(object? sender, EventArgs e)
     {
