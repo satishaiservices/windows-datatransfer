@@ -1,0 +1,608 @@
+<Window x:Class="SetuLAN.Desktop.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="SetuLAN — Offline Windows LAN Transfer"
+        Width="1080"
+        Height="720"
+        MinWidth="820"
+        MinHeight="560"
+        WindowStartupLocation="CenterScreen"
+        Icon="pack://application:,,,/Assets/SetuLAN.ico"
+        Background="{DynamicResource AppBackgroundBrush}"
+        FontFamily="Segoe UI Variable, Segoe UI">
+    <Grid Margin="14">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- TOP BAR -->
+        <Border Grid.Row="0" Style="{StaticResource CardBorderStyle}" Margin="0,0,0,12" Padding="14,10">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <DockPanel Grid.Column="0" VerticalAlignment="Center">
+                    <Image DockPanel.Dock="Left"
+                           Source="pack://application:,,,/Assets/SetuLAN.ico"
+                           Width="34"
+                           Height="34"
+                           Margin="0,0,10,0" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="SetuLAN"
+                                   FontSize="19"
+                                   FontWeight="Bold"
+                                   Foreground="{DynamicResource PrimaryTextBrush}" />
+                        <TextBlock Text="Offline Windows 11 Companion · in.satishyadav.setulan"
+                                   FontSize="11.5"
+                                   Foreground="{DynamicResource SecondaryTextBrush}" />
+                    </StackPanel>
+                </DockPanel>
+
+                <WrapPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right">
+                    <Border Style="{StaticResource PillBadgeStyle}" Margin="0,2,8,2" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding PairingStatusLabel}"
+                                   FontSize="11.5"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource AccentBrush}" />
+                    </Border>
+                    <Button Content="{Binding PaletteLabel}"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            Command="{Binding TogglePaletteCommand}"
+                            ToolTip="Switch color palette (Coffee &amp; Latte / Slate Blue &amp; Gray)"
+                            Margin="0,2,6,2" />
+                    <Button Content="{Binding ThemeToggleLabel}"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            Command="{Binding ToggleThemeModeCommand}"
+                            ToolTip="Toggle Day / Night / Auto (6 AM–6 PM Day, 6 PM–6 AM Night)"
+                            Margin="0,2,6,2" />
+                    <Button Content="i"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            Width="32"
+                            FontWeight="Bold"
+                            ToolTip="About SetuLAN"
+                            Click="AboutButton_Click"
+                            Margin="0,2,8,2" />
+                    <Button Content="&#x23FB; Stop Session"
+                            Style="{StaticResource PowerStopButtonStyle}"
+                            Command="{Binding PowerStopSessionCommand}"
+                            ToolTip="Immediately terminate all active sessions &amp; transfers, rotate PIN, and refresh QR code"
+                            Margin="0,2,0,2" />
+                </WrapPanel>
+            </Grid>
+        </Border>
+
+        <!-- FLUID PROPORTIONAL WORKSPACE -->
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="320" MinWidth="265" MaxWidth="420" />
+                <ColumnDefinition Width="12" />
+                <ColumnDefinition Width="*" MinWidth="460" />
+            </Grid.ColumnDefinitions>
+
+            <!-- LEFT: SESSION CONTROL CARD -->
+            <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel>
+                    <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,12">
+                        <StackPanel>
+                            <TextBlock Text="Session Control"
+                                       FontSize="14"
+                                       FontWeight="Bold"
+                                       Foreground="{DynamicResource PrimaryTextBrush}"
+                                       Margin="0,0,0,8" />
+
+                            <TextBlock Text="Network Adapter (Ethernet prioritized)"
+                                       FontSize="11.5"
+                                       Foreground="{DynamicResource SecondaryTextBrush}"
+                                       Margin="0,0,0,4" />
+                            <Grid Margin="0,0,0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="6" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <ComboBox Grid.Column="0"
+                                          Style="{StaticResource ThemedComboBoxStyle}"
+                                          ItemsSource="{Binding Adapters}"
+                                          SelectedItem="{Binding SelectedAdapter}"
+                                          DisplayMemberPath="DisplayLabel" />
+                                <Button Grid.Column="2"
+                                        Content="Refresh"
+                                        Style="{StaticResource SecondaryButtonStyle}"
+                                        Command="{Binding RefreshAdaptersCommand}"
+                                        Padding="9,5" />
+                            </Grid>
+
+                            <!-- Live QR Code -->
+                            <Border Background="#FFFFFF"
+                                    BorderBrush="{DynamicResource BorderBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="10"
+                                    Width="188"
+                                    Height="188"
+                                    HorizontalAlignment="Center"
+                                    Margin="0,0,0,10">
+                                <Image Source="{Binding QrCodeImage}" Stretch="Uniform" Margin="8" />
+                            </Border>
+
+                            <!-- PIN & Auto-Off -->
+                            <Grid Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Style="{StaticResource SubCardBorderStyle}" Margin="0,0,4,0">
+                                    <StackPanel>
+                                        <TextBlock Text="4-DIGIT PIN" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                        <TextBlock Text="{Binding PinDisplay}" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Grid.Column="1" Style="{StaticResource SubCardBorderStyle}" Margin="4,0,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="AUTO-OFF" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                        <TextBlock Text="{Binding AutoOffDisplay}" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,3,0,0" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+
+                            <Border Style="{StaticResource SubCardBorderStyle}">
+                                <StackPanel>
+                                    <TextBlock Text="LIVE SESSION URL" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                    <TextBlock Text="{Binding PairingUrl}"
+                                               FontSize="12"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource PrimaryTextBrush}"
+                                               TextTrimming="CharacterEllipsis"
+                                               ToolTip="{Binding PairingUrl}" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Nearby mDNS Devices -->
+                    <Border Style="{StaticResource CardBorderStyle}">
+                        <StackPanel>
+                            <TextBlock Text="Nearby Devices (_setulan._tcp.)"
+                                       FontSize="13.5"
+                                       FontWeight="Bold"
+                                       Foreground="{DynamicResource PrimaryTextBrush}"
+                                       Margin="0,0,0,6" />
+                            <TextBlock Text="No SetuLAN peers discovered on this LAN yet."
+                                       FontSize="11.5"
+                                       Foreground="{DynamicResource SecondaryTextBrush}"
+                                       TextWrapping="Wrap">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasNearbyDevices}" Value="False">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <ListBox Style="{StaticResource ThemedListBoxStyle}"
+                                     ItemsSource="{Binding NearbyDevices}"
+                                     SelectedItem="{Binding SelectedNearbyDevice}"
+                                     MaxHeight="170">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Style="{StaticResource SubCardBorderStyle}">
+                                            <DockPanel>
+                                                <TextBlock DockPanel.Dock="Right"
+                                                           Text="{Binding Platform}"
+                                                           FontSize="11"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource AccentBrush}"
+                                                           VerticalAlignment="Center"
+                                                           Margin="8,0,0,0" />
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Name}"
+                                                               FontSize="12.5"
+                                                               FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource PrimaryTextBrush}" />
+                                                    <TextBlock Text="{Binding EndpointDisplay}"
+                                                               FontSize="11"
+                                                               Foreground="{DynamicResource SecondaryTextBrush}" />
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- RIGHT: STRICT TWO-TAB WORKSPACE -->
+            <Border Grid.Column="2" Style="{StaticResource CardBorderStyle}" Padding="14,8,14,14">
+                <TabControl Background="Transparent"
+                            BorderThickness="0"
+                            SelectedIndex="{Binding SelectedTabIndex}"
+                            ItemContainerStyle="{StaticResource SetuTabItemStyle}">
+
+                    <!-- TAB 1: DOWNLOAD -->
+                    <TabItem Header="Download">
+                        <Grid Margin="0,10,0,0">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="1.15*" MinHeight="165" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" MinHeight="135" />
+                            </Grid.RowDefinitions>
+
+                            <!-- Paired Peer Browser -->
+                            <Border Grid.Row="0" Style="{StaticResource SubCardBorderStyle}" Margin="0,0,0,10">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="*" />
+                                    </Grid.RowDefinitions>
+
+                                    <WrapPanel Grid.Row="0" Margin="0,0,0,8" VerticalAlignment="Center">
+                                        <TextBlock Text="Paired Device:"
+                                                   FontWeight="Bold"
+                                                   FontSize="12.5"
+                                                   Foreground="{DynamicResource PrimaryTextBrush}"
+                                                   VerticalAlignment="Center"
+                                                   Margin="0,0,6,0" />
+                                        <TextBlock Text="{Binding PairedPeerLabel}"
+                                                   FontSize="12"
+                                                   Foreground="{DynamicResource SecondaryTextBrush}"
+                                                   VerticalAlignment="Center"
+                                                   Margin="0,0,10,0" />
+                                        <TextBox Style="{StaticResource ThemedTextBoxStyle}"
+                                                 Text="{Binding PeerPinInput, UpdateSourceTrigger=PropertyChanged}"
+                                                 Width="72"
+                                                 MaxLength="4"
+                                                 ToolTip="4-digit PIN of selected nearby device"
+                                                 Margin="0,0,6,0" />
+                                        <Button Content="Pair"
+                                                Style="{StaticResource PrimaryButtonStyle}"
+                                                Command="{Binding PairWithPeerCommand}"
+                                                Padding="11,5"
+                                                Margin="0,0,6,0" />
+                                        <Button Content="Disconnect"
+                                                Style="{StaticResource SecondaryButtonStyle}"
+                                                Command="{Binding DisconnectPeerCommand}"
+                                                Padding="9,5"
+                                                Margin="0,0,6,0" />
+                                        <Button Content="Back"
+                                                Style="{StaticResource SecondaryButtonStyle}"
+                                                Command="{Binding PeerBackFolderCommand}"
+                                                Padding="9,5"
+                                                Margin="0,0,6,0" />
+                                        <Button Content="Refresh"
+                                                Style="{StaticResource SecondaryButtonStyle}"
+                                                Command="{Binding RefreshPeerFilesCommand}"
+                                                Padding="9,5" />
+                                    </WrapPanel>
+
+                                    <TextBlock Grid.Row="1"
+                                               Text="{Binding PeerStatusMessage}"
+                                               FontSize="11.5"
+                                               Foreground="{DynamicResource SecondaryTextBrush}"
+                                               Margin="0,0,0,6" />
+
+                                    <ListBox Grid.Row="2" Style="{StaticResource ThemedListBoxStyle}" ItemsSource="{Binding RemoteFiles}">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Background="{DynamicResource SurfaceBrush}"
+                                                        CornerRadius="7"
+                                                        Padding="10,6"
+                                                        Margin="0,0,0,4">
+                                                    <DockPanel>
+                                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                                            <Button Content="Open"
+                                                                    Style="{StaticResource SecondaryButtonStyle}"
+                                                                    Padding="8,4"
+                                                                    FontSize="11.5"
+                                                                    Margin="0,0,6,0"
+                                                                    Visibility="{Binding IsDirectory, Converter={StaticResource BoolToVis}}"
+                                                                    Command="{Binding DataContext.OpenRemoteFolderCommand, RelativeSource={RelativeSource AncestorType=TabControl}}"
+                                                                    CommandParameter="{Binding}" />
+                                                            <Button Content="Download"
+                                                                    Style="{StaticResource PrimaryButtonStyle}"
+                                                                    Padding="10,4"
+                                                                    FontSize="11.5"
+                                                                    Command="{Binding DataContext.DownloadRemoteItemCommand, RelativeSource={RelativeSource AncestorType=TabControl}}"
+                                                                    CommandParameter="{Binding}" />
+                                                        </StackPanel>
+                                                        <StackPanel VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding Name}"
+                                                                       FontWeight="SemiBold"
+                                                                       FontSize="12.5"
+                                                                       Foreground="{DynamicResource PrimaryTextBrush}"
+                                                                       TextTrimming="CharacterEllipsis" />
+                                                            <TextBlock FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}">
+                                                                <Run Text="{Binding Category, Mode=OneWay}" />
+                                                                <Run Text=" · " />
+                                                                <Run Text="{Binding FormattedSize, Mode=OneWay}" />
+                                                            </TextBlock>
+                                                        </StackPanel>
+                                                    </DockPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                </Grid>
+                            </Border>
+
+                            <!-- Active Download Progress -->
+                            <Border Grid.Row="1"
+                                    Style="{StaticResource SubCardBorderStyle}"
+                                    Margin="0,0,0,10"
+                                    Visibility="{Binding HasActiveDownloads, Converter={StaticResource BoolToVis}}">
+                                <StackPanel>
+                                    <TextBlock Text="Active Downloads" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" Margin="0,0,0,6" />
+                                    <ItemsControl ItemsSource="{Binding ActiveDownloadTransfers}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Margin="0,0,0,6">
+                                                    <DockPanel Margin="0,0,0,3">
+                                                        <TextBlock DockPanel.Dock="Right" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}">
+                                                            <Run Text="{Binding FormattedPercent, Mode=OneWay}" />
+                                                            <Run Text=" · " />
+                                                            <Run Text="{Binding FormattedSpeed, Mode=OneWay}" />
+                                                        </TextBlock>
+                                                        <TextBlock Text="{Binding FileName}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" TextTrimming="CharacterEllipsis" />
+                                                    </DockPanel>
+                                                    <ProgressBar Style="{StaticResource SetuProgressBarStyle}" Minimum="0" Maximum="100" Value="{Binding ProgressPercent, Mode=OneWay}" />
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Download History -->
+                            <Border Grid.Row="2" Style="{StaticResource SubCardBorderStyle}">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="*" />
+                                    </Grid.RowDefinitions>
+
+                                    <DockPanel Grid.Row="0" Margin="0,0,0,6">
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                            <Button Content="Open Folder"
+                                                    Style="{StaticResource SecondaryButtonStyle}"
+                                                    Padding="9,4"
+                                                    FontSize="11.5"
+                                                    Margin="0,0,6,0"
+                                                    Click="OpenReceiveFolderButton_Click" />
+                                            <Button Content="Clear History"
+                                                    Style="{StaticResource SecondaryButtonStyle}"
+                                                    Padding="9,4"
+                                                    FontSize="11.5"
+                                                    Click="ClearDownloadHistoryButton_Click" />
+                                        </StackPanel>
+                                        <TextBlock Text="Download History"
+                                                   FontSize="13"
+                                                   FontWeight="Bold"
+                                                   VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource PrimaryTextBrush}" />
+                                    </DockPanel>
+
+                                    <ListBox Grid.Row="1" Style="{StaticResource ThemedListBoxStyle}" ItemsSource="{Binding DownloadHistory}">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="7" Padding="10,6" Margin="0,0,0,4">
+                                                    <DockPanel>
+                                                        <Button DockPanel.Dock="Right"
+                                                                Content="&#x00D7;"
+                                                                Style="{StaticResource IconDeleteButtonStyle}"
+                                                                Command="{Binding DataContext.DeleteDownloadHistoryCommand, RelativeSource={RelativeSource AncestorType=TabControl}}"
+                                                                CommandParameter="{Binding}" />
+                                                        <StackPanel>
+                                                            <TextBlock Text="{Binding FileName}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" TextTrimming="CharacterEllipsis" />
+                                                            <TextBlock FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}">
+                                                                <Run Text="{Binding FormattedSize, Mode=OneWay}" />
+                                                                <Run Text=" · " />
+                                                                <Run Text="{Binding PeerLabel, Mode=OneWay}" />
+                                                                <Run Text=" · " />
+                                                                <Run Text="{Binding FormattedTimestamp, Mode=OneWay}" />
+                                                            </TextBlock>
+                                                        </StackPanel>
+                                                    </DockPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                </Grid>
+                            </Border>
+                        </Grid>
+                    </TabItem>
+
+                    <!-- TAB 2: UPLOAD -->
+                    <TabItem Header="Upload">
+                        <Grid Margin="0,10,0,0">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="1.15*" MinHeight="120" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" MinHeight="120" />
+                            </Grid.RowDefinitions>
+
+                            <!-- Drag & Drop Zone -->
+                            <Border x:Name="DropZoneBorder"
+                                    Grid.Row="0"
+                                    Background="{DynamicResource SurfaceElevatedBrush}"
+                                    BorderBrush="{DynamicResource AccentBrush}"
+                                    BorderThickness="2"
+                                    CornerRadius="10"
+                                    Padding="16,12"
+                                    Margin="0,0,0,10"
+                                    AllowDrop="True"
+                                    DragEnter="DropZone_DragEnter"
+                                    DragLeave="DropZone_DragLeave"
+                                    Drop="DropZone_Drop">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button Content="Add Files"
+                                                Style="{StaticResource PrimaryButtonStyle}"
+                                                Click="AddFilesButton_Click"
+                                                Margin="0,0,6,0" />
+                                        <Button Content="Add Folder"
+                                                Style="{StaticResource SecondaryButtonStyle}"
+                                                Click="AddFolderButton_Click" />
+                                    </StackPanel>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="Drag &amp; drop files or folders here to share"
+                                                   FontSize="13"
+                                                   FontWeight="Bold"
+                                                   Foreground="{DynamicResource PrimaryTextBrush}" />
+                                        <TextBlock Text="Allowed: Photos, Videos, PDF, APK, ZIP, Folders, .txt · Locked to UUID allow-list"
+                                                   FontSize="11.5"
+                                                   Foreground="{DynamicResource SecondaryTextBrush}" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+
+                            <!-- Shared Items List -->
+                            <Border Grid.Row="1" Style="{StaticResource SubCardBorderStyle}" Margin="0,0,0,10">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="*" />
+                                    </Grid.RowDefinitions>
+                                    <DockPanel Grid.Row="0" Margin="0,0,0,6">
+                                        <Button DockPanel.Dock="Right"
+                                                Content="Clear List"
+                                                Style="{StaticResource SecondaryButtonStyle}"
+                                                Padding="9,4"
+                                                FontSize="11.5"
+                                                Command="{Binding ClearSharedItemsCommand}" />
+                                        <TextBlock Text="Shared Files &amp; Folders (UUID-locked)"
+                                                   FontSize="13"
+                                                   FontWeight="Bold"
+                                                   VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource PrimaryTextBrush}" />
+                                    </DockPanel>
+                                    <ListBox Grid.Row="1" Style="{StaticResource ThemedListBoxStyle}" ItemsSource="{Binding SharedItems}">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="7" Padding="10,6" Margin="0,0,0,4">
+                                                    <DockPanel>
+                                                        <Button DockPanel.Dock="Right"
+                                                                Content="&#x00D7;"
+                                                                Style="{StaticResource IconDeleteButtonStyle}"
+                                                                ToolTip="Stop sharing this item"
+                                                                Command="{Binding DataContext.RemoveSharedItemCommand, RelativeSource={RelativeSource AncestorType=TabControl}}"
+                                                                CommandParameter="{Binding}" />
+                                                        <StackPanel>
+                                                            <TextBlock Text="{Binding DisplayName}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" TextTrimming="CharacterEllipsis" />
+                                                            <TextBlock Text="{Binding FormattedSize}" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                                        </StackPanel>
+                                                    </DockPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                </Grid>
+                            </Border>
+
+                            <!-- Active Upload Progress -->
+                            <Border Grid.Row="2"
+                                    Style="{StaticResource SubCardBorderStyle}"
+                                    Margin="0,0,0,10"
+                                    Visibility="{Binding HasActiveUploads, Converter={StaticResource BoolToVis}}">
+                                <StackPanel>
+                                    <TextBlock Text="Active Uploads" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" Margin="0,0,0,6" />
+                                    <ItemsControl ItemsSource="{Binding ActiveUploadTransfers}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Margin="0,0,0,6">
+                                                    <DockPanel Margin="0,0,0,3">
+                                                        <TextBlock DockPanel.Dock="Right" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}">
+                                                            <Run Text="{Binding FormattedPercent, Mode=OneWay}" />
+                                                            <Run Text=" · " />
+                                                            <Run Text="{Binding FormattedSpeed, Mode=OneWay}" />
+                                                        </TextBlock>
+                                                        <TextBlock Text="{Binding FileName}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" TextTrimming="CharacterEllipsis" />
+                                                    </DockPanel>
+                                                    <ProgressBar Style="{StaticResource SetuProgressBarStyle}" Minimum="0" Maximum="100" Value="{Binding ProgressPercent, Mode=OneWay}" />
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Upload History -->
+                            <Border Grid.Row="3" Style="{StaticResource SubCardBorderStyle}">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="*" />
+                                    </Grid.RowDefinitions>
+
+                                    <DockPanel Grid.Row="0" Margin="0,0,0,6">
+                                        <Button DockPanel.Dock="Right"
+                                                Content="Clear History"
+                                                Style="{StaticResource SecondaryButtonStyle}"
+                                                Padding="9,4"
+                                                FontSize="11.5"
+                                                Click="ClearUploadHistoryButton_Click" />
+                                        <TextBlock Text="Upload History"
+                                                   FontSize="13"
+                                                   FontWeight="Bold"
+                                                   VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource PrimaryTextBrush}" />
+                                    </DockPanel>
+
+                                    <ListBox Grid.Row="1" Style="{StaticResource ThemedListBoxStyle}" ItemsSource="{Binding UploadHistory}">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="7" Padding="10,6" Margin="0,0,0,4">
+                                                    <DockPanel>
+                                                        <Button DockPanel.Dock="Right"
+                                                                Content="&#x00D7;"
+                                                                Style="{StaticResource IconDeleteButtonStyle}"
+                                                                Command="{Binding DataContext.DeleteUploadHistoryCommand, RelativeSource={RelativeSource AncestorType=TabControl}}"
+                                                                CommandParameter="{Binding}" />
+                                                        <StackPanel>
+                                                            <TextBlock Text="{Binding FileName}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" TextTrimming="CharacterEllipsis" />
+                                                            <TextBlock FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}">
+                                                                <Run Text="{Binding FormattedSize, Mode=OneWay}" />
+                                                                <Run Text=" · " />
+                                                                <Run Text="{Binding PeerLabel, Mode=OneWay}" />
+                                                                <Run Text=" · " />
+                                                                <Run Text="{Binding FormattedTimestamp, Mode=OneWay}" />
+                                                            </TextBlock>
+                                                        </StackPanel>
+                                                    </DockPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                </Grid>
+                            </Border>
+                        </Grid>
+                    </TabItem>
+                </TabControl>
+            </Border>
+        </Grid>
+
+        <!-- STATUS BAR -->
+        <Border Grid.Row="2" Style="{StaticResource CardBorderStyle}" Padding="12,7" Margin="0,12,0,0">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Right"
+                           Text="{Binding SessionStateLabel}"
+                           FontSize="12"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource SuccessBrush}"
+                           Margin="12,0,0,0" />
+                <TextBlock Text="{Binding StatusMessage}"
+                           FontSize="12"
+                           Foreground="{DynamicResource SecondaryTextBrush}"
+                           TextTrimming="CharacterEllipsis" />
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>

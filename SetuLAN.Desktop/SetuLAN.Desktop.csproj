@@ -15,10 +15,16 @@
     <Authors>Satish Yadav</Authors>
     <Product>SetuLAN</Product>
     <Description>Native Windows 11 companion app for SetuLAN offline LAN and Ethernet data transfer.</Description>
+    <ApplicationIcon>Assets\SetuLAN.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
 
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\SetuLAN.ico" />
   </ItemGroup>
 
   <ItemGroup>

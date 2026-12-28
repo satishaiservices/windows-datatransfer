@@ -37,6 +37,7 @@ public sealed class LocalTransferServer : IAsyncDisposable
     private int _boundPort;
 
     public event Action<ReceivedFile>? FileReceived;
+    public event Action<TransferHistoryEntry>? FileSent;
     public event Action<ActiveTransfer>? TransferProgress;
     public event Action<string>? TransferCompleted;
     public event Action<int>? ActiveOutgoingDelta;
@@ -457,9 +458,17 @@ public sealed class LocalTransferServer : IAsyncDisposable
         }
 
         using var linkedCts = _sessionSecurity.RegisterTransferCancellation(ctx.RequestAborted);
+        var transferId = Guid.NewGuid().ToString("N");
+        var peerLabel = ctx.Connection.RemoteIpAddress?.ToString() ?? "LAN Peer";
+        var startTime = DateTimeOffset.UtcNow;
+        var lastReport = DateTimeOffset.MinValue;
+        long sentBytes = 0;
+        bool completed = false;
         ActiveOutgoingDelta?.Invoke(+1);
         try
         {
+            TransferProgress?.Invoke(new ActiveTransfer(transferId, displayName, 0, bytesToSend, 0, peerLabel, false));
+
             await using var fileStream = new FileStream(
                 targetPath,
                 FileMode.Open,
@@ -484,10 +493,30 @@ public sealed class LocalTransferServer : IAsyncDisposable
 
                 await ctx.Response.Body.WriteAsync(buffer.AsMemory(0, read), linkedCts.Token).ConfigureAwait(false);
                 remaining -= read;
+                sentBytes += read;
                 _sessionSecurity.TouchActivity();
+
+                var now = DateTimeOffset.UtcNow;
+                if ((now - lastReport).TotalMilliseconds >= 120)
+                {
+                    lastReport = now;
+                    var sec = Math.Max(0.1, (now - startTime).TotalSeconds);
+                    var speedMb = (sentBytes / (1024.0 * 1024.0)) / sec;
+                    TransferProgress?.Invoke(new ActiveTransfer(transferId, displayName, sentBytes, bytesToSend, speedMb, peerLabel, false));
+                }
             }
 
             await ctx.Response.Body.FlushAsync(linkedCts.Token).ConfigureAwait(false);
+            completed = true;
+            FileSent?.Invoke(new TransferHistoryEntry(
+                Id: Guid.NewGuid().ToString("D"),
+                FileName: displayName,
+                SizeBytes: sentBytes,
+                PeerLabel: peerLabel,
+                Direction: TransferDirection.Upload,
+                CompletedAt: DateTimeOffset.UtcNow,
+                Status: "Completed",
+                LocalPath: targetPath));
         }
         catch (OperationCanceledException)
         {
@@ -495,6 +524,8 @@ public sealed class LocalTransferServer : IAsyncDisposable
         }
         finally
         {
+            _ = completed;
+            TransferCompleted?.Invoke(transferId);
             ActiveOutgoingDelta?.Invoke(-1);
             _sessionSecurity.UnregisterTransferCancellation(linkedCts);
         }
@@ -537,9 +568,13 @@ public sealed class LocalTransferServer : IAsyncDisposable
         ctx.Response.Headers.ContentDisposition = FileSecurityHelper.BuildContentDispositionAttachment(zipName);
 
         using var linkedCts = _sessionSecurity.RegisterTransferCancellation(ctx.RequestAborted);
+        var transferId = Guid.NewGuid().ToString("N");
+        var peerLabel = ctx.Connection.RemoteIpAddress?.ToString() ?? "LAN Peer";
         ActiveOutgoingDelta?.Invoke(+1);
         try
         {
+            TransferProgress?.Invoke(new ActiveTransfer(transferId, zipName, 0, 0, 0, peerLabel, false));
+
             // Pipe bounds memory to ~128 KB with zero temp file on disk and fully async Kestrel response writes.
             var pipe = new Pipe(new PipeOptions(
                 pauseWriterThreshold: StreamBufferSize * 2,
@@ -568,6 +603,16 @@ public sealed class LocalTransferServer : IAsyncDisposable
             var readerTask = pipe.Reader.CopyToAsync(ctx.Response.Body, linkedCts.Token);
             await Task.WhenAll(writerTask, readerTask).ConfigureAwait(false);
             await ctx.Response.Body.FlushAsync(linkedCts.Token).ConfigureAwait(false);
+
+            FileSent?.Invoke(new TransferHistoryEntry(
+                Id: Guid.NewGuid().ToString("D"),
+                FileName: zipName,
+                SizeBytes: 0,
+                PeerLabel: peerLabel,
+                Direction: TransferDirection.Upload,
+                CompletedAt: DateTimeOffset.UtcNow,
+                Status: "Completed (ZIP Stream)",
+                LocalPath: targetFolder));
         }
         catch (OperationCanceledException)
         {
@@ -575,6 +620,7 @@ public sealed class LocalTransferServer : IAsyncDisposable
         }
         finally
         {
+            TransferCompleted?.Invoke(transferId);
             ActiveOutgoingDelta?.Invoke(-1);
             _sessionSecurity.UnregisterTransferCancellation(linkedCts);
         }

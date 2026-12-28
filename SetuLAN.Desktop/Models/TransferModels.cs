@@ -14,6 +14,25 @@ public enum AllowedFileCategory
     Folder
 }
 
+public enum ThemePalette
+{
+    CoffeeLatte,
+    SlateGray
+}
+
+public enum ThemeMode
+{
+    Auto,
+    Day,
+    Night
+}
+
+public enum TransferDirection
+{
+    Download,
+    Upload
+}
+
 public static class AllowedFileCategoryExtensions
 {
     public static string ToDisplayLabel(this AllowedFileCategory category) => category switch
@@ -114,6 +133,31 @@ public sealed record ReceivedFile(
     public string FormattedSize => SharedItem.FormatBytes(SizeBytes);
 }
 
+public sealed record RemoteSharedFile(
+    string Id,
+    string Name,
+    long SizeBytes,
+    string Category,
+    bool IsDirectory,
+    string SubPath = "")
+{
+    public string FormattedSize => IsDirectory ? "Folder" : SharedItem.FormatBytes(SizeBytes);
+}
+
+public sealed record TransferHistoryEntry(
+    string Id,
+    string FileName,
+    long SizeBytes,
+    string PeerLabel,
+    TransferDirection Direction,
+    DateTimeOffset CompletedAt,
+    string Status = "Completed",
+    string? LocalPath = null)
+{
+    public string FormattedSize => SizeBytes > 0 ? SharedItem.FormatBytes(SizeBytes) : "Folder / Stream";
+    public string FormattedTimestamp => CompletedAt.ToLocalTime().ToString("dd MMM, HH:mm");
+}
+
 public sealed record ActiveTransfer(
     string Id,
     string FileName,
@@ -126,6 +170,13 @@ public sealed record ActiveTransfer(
     public double ProgressFraction => TotalBytes > 0
         ? Math.Clamp((double)BytesTransferred / TotalBytes, 0.0, 1.0)
         : 0.0;
+
+    public double ProgressPercent => ProgressFraction * 100.0;
+    public string FormattedPercent => TotalBytes > 0 ? $"{ProgressPercent:F0}%" : "Streaming...";
+    public string FormattedSpeed => $"{SpeedMbPerSec:F1} MB/s";
+    public string FormattedTransferred => TotalBytes > 0
+        ? $"{SharedItem.FormatBytes(BytesTransferred)} / {SharedItem.FormatBytes(TotalBytes)}"
+        : SharedItem.FormatBytes(BytesTransferred);
 }
 
 public enum PairAttemptResultKind
@@ -166,4 +217,17 @@ public sealed record SessionStateSnapshot(
             return $"{clamped / 60:D2}:{clamped % 60:D2}";
         }
     }
+}
+
+public sealed class AppSettings
+{
+    public ThemePalette Palette { get; set; } = ThemePalette.CoffeeLatte;
+    public ThemeMode ThemeMode { get; set; } = ThemeMode.Auto;
+    public string? PreferredAdapterIp { get; set; }
+}
+
+public sealed class TransferHistoryData
+{
+    public List<TransferHistoryEntry> Downloads { get; set; } = [];
+    public List<TransferHistoryEntry> Uploads { get; set; } = [];
 }
