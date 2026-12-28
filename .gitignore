@@ -1,0 +1,23 @@
+# OS generated files
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# IDE / Editor folders
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Build outputs & temp files
+dist/
+build/
+out/
+tmp/
+temp/
+*.log
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
