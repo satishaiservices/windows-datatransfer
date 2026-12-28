@@ -16,9 +16,9 @@ concurrency:
 
 jobs:
   build-and-test:
-    name: Build, Test & Publish (win-x64)
+    name: Build, Test, Publish & Installer (win-x64)
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
 
     steps:
       - name: Checkout repository
@@ -38,8 +38,26 @@ jobs:
       - name: Run xUnit tests
         run: dotnet test SetuLAN.Tests/SetuLAN.Tests.csproj --configuration Release --no-build --verbosity normal --logger "trx;LogFileName=test-results.trx"
 
-      - name: Publish SetuLAN.Desktop (win-x64)
-        run: dotnet publish SetuLAN.Desktop/SetuLAN.Desktop.csproj --configuration Release --runtime win-x64 --self-contained false --output publish/win-x64
+      - name: Publish SetuLAN.Desktop (win-x64 self-contained)
+        run: dotnet publish SetuLAN.Desktop/SetuLAN.Desktop.csproj --configuration Release --runtime win-x64 --self-contained true --output publish/win-x64
+
+      - name: Compile Inno Setup installer (SetuLANSetup.exe)
+        shell: pwsh
+        run: |
+          $iscc = Get-Command iscc -ErrorAction SilentlyContinue
+          if (-not $iscc) {
+            $defaultPath = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+            if (Test-Path $defaultPath) {
+              $isccPath = $defaultPath
+            } else {
+              choco install innosetup --yes --no-progress
+              $isccPath = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+            }
+          } else {
+            $isccPath = $iscc.Source
+          }
+          & $isccPath "installer\SetuLAN.iss"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Upload test results on failure
         if: failure()
@@ -57,3 +75,11 @@ jobs:
           if-no-files-found: error
           retention-days: 30
           path: publish/win-x64/**
+
+      - name: Upload SetuLANSetup-Installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SetuLANSetup-Installer
+          if-no-files-found: error
+          retention-days: 30
+          path: dist/installer/SetuLANSetup.exe
